@@ -3,7 +3,7 @@
 Запуск: python3 build.py  → пишет страницы в ../site/
 Содержимое перенесено с сайта на Tilda (проект «ИП Морозова»), оформление переверстано вручную.
 """
-import os, html
+import os, html, re
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'site')
 
@@ -127,8 +127,23 @@ def footer():
 </footer>
 <script src="/assets/js/main.js"></script>'''
 
+def label_cells(body):
+    """Таблицам с шапкой добавляет data-label в ячейки: на телефоне подпись столбца выводится над значением."""
+    def fix(m):
+        t = m.group(0)
+        heads = [re.sub(r'<[^>]+>', '', h).strip() for h in re.findall(r'<th scope="col"[^>]*>(.*?)</th>', t, re.S)]
+        if not heads:
+            return t
+        def row(r):
+            it = iter(heads)
+            return re.sub(r'<td>', lambda _: f'<td data-label="{e(next(it, ""))}">', r.group(0))
+        head, sep, rest = t.partition('</thead>')
+        return head + sep + re.sub(r'<tr>.*?</tr>', row, rest, flags=re.S)
+    return re.sub(r'<table class="info-table">.*?</table>', fix, body, flags=re.S)
+
 def page(slug, title, body, active=None, description=''):
     active = active or slug
+    body = label_cells(body)
     canonical = ORG['domain'] + ('/' if slug == 'home' else f'/{slug}/')
     doc = f'''<!DOCTYPE html>
 <html lang="ru">
@@ -223,7 +238,7 @@ home_cards = program_card('Коммуникации', '«Выступления 
 home_body = f'''<section class="hero">
   <div class="wrap">
     <div>
-      <span class="eyebrow">Лицензия № Л035-01255-50/04920863 от 27.04.2026</span>
+      <span class="eyebrow"><span>Лицензия № Л035-01255-50/04920863<span class="eyebrow__date"> от 27.04.2026</span></span></span>
       <h1>Маленькие шаги к <em>большому будущему</em></h1>
       <p class="lead">Дополнительные общеразвивающие программы для взрослых: публичные выступления, семейная психология и восстановление ресурса. Обучение онлайн, в удобном темпе, с документом об обучении по итогам.</p>
       <div class="actions">
